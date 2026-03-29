@@ -1,0 +1,84 @@
+// =======================
+// AUTO-UPDATE + WIDGET
+// =======================
+
+const SCRIPT_NAME = "water-widget.js";
+const GOAL = 3000; // daily goal in ml
+const FILE = "water.txt";
+const REFRESH_INTERVAL = 5 * 60 * 1000; // 5 minutes
+
+let fm = FileManager.iCloud();
+let scriptPath = fm.joinPath(fm.documentsDirectory(), SCRIPT_NAME);
+let dataPath = fm.joinPath(fm.documentsDirectory(), FILE);
+
+// ----- AUTO-UPDATE FUNCTION -----
+async function autoUpdate() {
+  try {
+    let req = new Request(SCRIPT_URL);
+    let latest = await req.loadString();
+
+    if (!fm.fileExists(scriptPath) || fm.readString(scriptPath) !== latest) {
+      fm.writeString(scriptPath, latest);
+
+      let n = new Notification();
+      n.title = "Widget Updated";
+      n.body = `${SCRIPT_NAME} has been updated!`;
+      n.schedule();
+
+      console.log("Script updated!");
+    }
+  } catch (e) {
+    console.log("Auto-update failed:", e);
+  }
+}
+
+// ----- LOAD WATER DATA -----
+let current = 0;
+if (fm.fileExists(dataPath)) {
+  let content = fm.readString(dataPath).trim();
+  current = parseInt(content) || 0;
+}
+
+// ----- CALCULATE PROGRESS -----
+let percent = Math.min(current / GOAL, 1);
+
+// ----- CREATE WIDGET -----
+let w = new ListWidget();
+w.setPadding(16,16,16,16);
+
+let title = w.addText("Hydration");
+title.font = Font.boldSystemFont(16);
+
+let value = w.addText(`${current} / ${GOAL} ml`);
+value.font = Font.systemFont(14);
+
+w.addSpacer(10);
+
+// Progress bar
+let bar = w.addStack();
+bar.size = new Size(0, 10);
+bar.backgroundColor = new Color("#333333");
+bar.cornerRadius = 5;
+
+let fill = bar.addStack();
+fill.size = new Size(300 * percent, 10);
+fill.backgroundColor = percent >= 1 ? new Color("#00D26A") : new Color("#00CFFF");
+fill.cornerRadius = 5;
+
+w.addSpacer(8);
+
+let pct = w.addText(`${Math.round(percent * 100)}%`);
+pct.font = Font.systemFont(12);
+
+// ----- AUTO REFRESH -----
+w.refreshAfterDate = new Date(Date.now() + REFRESH_INTERVAL);
+
+// ----- RUN -----
+Script.setWidget(w);
+Script.complete();
+
+// ----- AUTO-UPDATE AFTER SETTING WIDGET -----
+await autoUpdate();
+
+console.log("Widget refreshed");
+console.log(`Current: ${current} ml, Progress: ${Math.round(percent*100)}%`);
